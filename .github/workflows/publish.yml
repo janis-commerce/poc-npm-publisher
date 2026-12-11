@@ -21,6 +21,11 @@ on:
         description: Expected package version
         required: true
         type: string
+      provenance:
+        description: Publish with provenance (requires package.json repository.url to match this repository)
+        required: false
+        type: boolean
+        default: true
 
 permissions: {}
 
@@ -132,4 +137,5 @@ jobs:
       - name: Publish
         env:
           TARBALL: ${{ needs.build.outputs.tarball }}
-        run: npm publish "./$TARBALL" --ignore-scripts --access public
+          PROVENANCE: ${{ inputs.provenance }}
+        run: npm publish "./$TARBALL" --ignore-scripts --access public --provenance="$PROVENANCE"
