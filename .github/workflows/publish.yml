@@ -1,7 +1,9 @@
 name: Publish
+run-name: publish ${{ inputs.request-id }}
 
-# Proof of concept of the central npm publisher. In production only the DevOps GitHub App can dispatch it:
-# it is the only identity with write access to this repository.
+# Central npm publisher. Only the DevOps GitHub App dispatches it, after a publisher approves the publish request
+# with their TOTP: it is the only identity with write access to this repository. DevOps finds the run of each
+# request by its run-name.
 on:
   workflow_dispatch:
     inputs:
@@ -21,11 +23,10 @@ on:
         description: Expected package version
         required: true
         type: string
-      provenance:
-        description: Publish with provenance (requires package.json repository.url to match this repository)
-        required: false
-        type: boolean
-        default: true
+      request-id:
+        description: DevOps publish request id
+        required: true
+        type: string
 
 permissions: {}
 
@@ -49,7 +50,9 @@ jobs:
           SHA: ${{ inputs.sha }}
           PACKAGE_NAME: ${{ inputs.package-name }}
           VERSION: ${{ inputs.version }}
+          REQUEST_ID: ${{ inputs.request-id }}
         run: |
+          [[ "$REQUEST_ID" =~ ^[0-9a-f]{24}$ ]] || { echo "::error::Invalid request id"; exit 1; }
           [[ "$REPOSITORY" =~ ^janis-commerce/[A-Za-z0-9._-]+$ ]] || { echo "::error::Invalid repository"; exit 1; }
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Invalid sha"; exit 1; }
           [[ "$PACKAGE_NAME" =~ ^@janiscommerce/[a-z0-9._-]+$ ]] || { echo "::error::Invalid package name"; exit 1; }
@@ -134,8 +137,9 @@ jobs:
             });
           '
 
+      # No provenance: it requires package.json repository.url to match this repository, and it points to the
+      # package repository.
       - name: Publish
         env:
           TARBALL: ${{ needs.build.outputs.tarball }}
-          PROVENANCE: ${{ inputs.provenance }}
-        run: npm publish "./$TARBALL" --ignore-scripts --access public --provenance="$PROVENANCE"
+        run: npm publish "./$TARBALL" --ignore-scripts --access public --provenance=false
